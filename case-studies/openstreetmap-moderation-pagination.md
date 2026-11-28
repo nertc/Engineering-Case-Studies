@@ -1,0 +1,15 @@
+# Moderation Issues page pagination
+
+The OpenStreetMap moderation Issues page could take several seconds to open because Rails loaded and rendered the full matching list in one request. I added pagination so moderators could open the list and move between pages while keeping their filters and browser history. [My merged PR #5057](https://github.com/openstreetmap/openstreetmap-website/pull/5057)
+
+## Rails and Turbo Frames
+
+I applied the existing visibility scope and filters before passing the relation to the shared Rails pagination helper. The helper uses issue IDs as cursors, with `before` and `after` parameters and a default page size of 50 for Issues. This changed the list from last-updated order to descending ID order. The shared links carry the filter parameters and page size forward. [Issues controller](https://github.com/openstreetmap/openstreetmap-website/blob/5841813b82380c13ad4cfd2d652ce3bfeedff488/app/controllers/issues_controller.rb) - [Pagination helper](https://github.com/openstreetmap/openstreetmap-website/blob/5841813b82380c13ad4cfd2d652ce3bfeedff488/app/controllers/concerns/pagination_methods.rb)
+
+During review, Tom Hughes and Andy Allan recommended using Turbo for partial navigation. I replaced my custom JavaScript with the project's Turbo approach and used the existing index action for both full-page requests and requests for the `pagination` frame. The frame contains the table and navigation links. The links use Turbo's `advance` action to record page changes in browser history, so the Back button can return a moderator to the page they came from. [Review discussion](https://github.com/openstreetmap/openstreetmap-website/pull/5057#issuecomment-2273484629) - [Issues frame](https://github.com/openstreetmap/openstreetmap-website/blob/5841813b82380c13ad4cfd2d652ce3bfeedff488/app/views/issues/_page.html.erb) - [Shared pagination links](https://github.com/openstreetmap/openstreetmap-website/blob/5841813b82380c13ad4cfd2d652ce3bfeedff488/app/views/shared/_pagination.html.erb)
+
+## Validation and outcome
+
+The original system test navigated to older issues and back, checking the number of table rows. CI intermittently saw the old page after a click. In the merged follow-up, I gave the test records predictable names and used Capybara's content assertions to wait for specific issues to appear and for the previous page's issues to disappear. [CI failure report](https://github.com/openstreetmap/openstreetmap-website/issues/5127) - [My merged test follow-up #5129](https://github.com/openstreetmap/openstreetmap-website/pull/5129) - [System test](https://github.com/openstreetmap/openstreetmap-website/blob/52a28fbae807e54c4b02bf0026f028933381055d/test/system/issues_test.rb) - [Merge discussion](https://github.com/openstreetmap/openstreetmap-website/pull/5129#issuecomment-2318273700)
+
+In my local benchmark reported on the original PR, the initial load dropped from about 8 seconds to about 1 second with 1,000 users and 1,000 issues. [Benchmark report](https://github.com/openstreetmap/openstreetmap-website/pull/5057)
